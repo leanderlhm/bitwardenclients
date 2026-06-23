@@ -472,6 +472,21 @@ export class InputPasswordComponent implements OnInit {
     passwordStrengthScore: PasswordStrengthScore,
     checkForBreaches: boolean,
   ): Promise<boolean> {
+    // Projektgruppe: Prüfe das Passwort zuerst gegen eine lokale Klartext-Blockliste
+    // (apps/web/src/master-password-blocklist.txt, ausgeliefert unter /master-password-blocklist.txt).
+    // Bei einem Treffer wird eine eigene Warnung gezeigt, die abgebrochen oder bestätigt werden kann.
+    if (await this.isPasswordInLocalBlocklist(newPassword)) {
+      const userAcceptedDialog = await this.dialogService.openSimpleDialog({
+        title: { key: "blockedMasterPassword" },
+        content: { key: "blockedMasterPasswordDesc" },
+        type: "warning",
+      });
+
+      if (!userAcceptedDialog) {
+        return false;
+      }
+    }
+
     // Check if the password is breached, weak, or both
     const passwordIsBreached =
       checkForBreaches && (await this.auditService.passwordLeaked(newPassword)) > 0;
@@ -529,6 +544,37 @@ export class InputPasswordComponent implements OnInit {
     }
 
     return true;
+  }
+
+  /**
+   * Projektgruppe (nur Entwicklung): Lädt die lokale Klartext-Blockliste und prüft, ob das
+   * eingegebene Passwort exakt darin vorkommt.
+   *
+   * Die Datei wird vom Web-Client als statisches Asset unter `/master-password-blocklist.txt`
+   * ausgeliefert (siehe apps/web/src/master-password-blocklist.txt und webpack.base.js).
+   * Zeilen, die mit `#` beginnen, sowie Leerzeilen werden ignoriert; der Vergleich erfolgt
+   * exakt nach dem Trimmen der Zeile. Schlägt das Laden fehl (z. B. in anderen Clients, in
+   * denen das Asset nicht existiert), wird `false` zurückgegeben, damit der reguläre Ablauf
+   * nicht unterbrochen wird.
+   */
+  private async isPasswordInLocalBlocklist(newPassword: string): Promise<boolean> {
+    try {
+      const response = await fetch("/master-password-blocklist.txt");
+      if (!response.ok) {
+        return false;
+      }
+
+      const contents = await response.text();
+      const blockedPasswords = contents
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !line.startsWith("#"));
+
+      return blockedPasswords.includes(newPassword);
+    } catch {
+      // Datei nicht erreichbar (anderer Client, Dev-Server nicht aktiv, ...) -> nicht blockieren.
+      return false;
+    }
   }
 
   protected async rotateUserKeyClicked() {
