@@ -3623,6 +3623,12 @@
   "exposedMasterPasswordDesc": {
     "message": "Password found in a data breach. Use a unique password to protect your account. Are you sure you want to use an exposed password?"
   },
+  "blockedMasterPassword": {
+    "message": "Blocked Master Password"
+  },
+  "blockedMasterPasswordDesc": {
+    "message": "This password is on the local blocklist. Choose a different password to protect your account. Are you sure you want to use a blocked password?"
+  },
   "weakAndExposedMasterPassword": {
     "message": "Weak and Exposed Master Password"
   },
